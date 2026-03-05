@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="./css/styles.css">
+  <title>Catálogo peliculas</title>
+</head>
+<body>
+  <div class="container">
+     <h1>Bienvenido a MovieFlix</h1>
+     <p>Encuentra tus peliculas y series favoritas</p> 
+     <section id="catalog">
+        <h1>Catálogo Peliculas</h1>
+        <button id="btnMovies">Lista de Películas</button>
+        <button id="btnSeries">Lista de Series</button>
+      </section>
+      <div id="order">
+        <label>Ordenar por:</label>
+        <select id="sortOptions">
+          <option value="name">Nombre</option>
+          <option value="year">Año</option>
+          <option value="director">Director (Películas)</option>
+          <option value="seasons">Temporadas (Series)</option>
+        </select>
+      </div>
+      <section id="list">
+        <h2>Películas</h2>   
+        <ul id="moviesList"></ul>
+        <h2>Series</h2>
+        <ul id="seriesList"></ul>
+      </section>
+    
+      <section id="movies">
+          <h3>Agregar Película</h3>
+          <input class="movieName" placeholder="Nombre">
+          <input class="movieDirector" placeholder="Director">
+          <input class="movieYear" placeholder="Año">
+          <button id="addMovie">Agregar nueva Película</button>
+      </section>
+  
+      <section id="series">
+        <h3>Agregar Serie</h3>
+        <input class="seriesName" placeholder="Nombre">
+        <input class="seriesYear" placeholder="Año">
+        <input class="seriesSeasons" placeholder="Temporadas" >
+        <button id="addSeries">Agregar nueva Serie</button>
+      </section>
+</div>
+<footer>
+   <p>© Proyecto Estudiantil Fernanda Álvarez</p>
+</footer>
+<!----------------SCRIPT---------------->
+<script>
+
+const API = 'http://localhost:3000/catalogo';
+
+let currentData = [];
+let currentType = '';
+
+// Función para mostrar lista
+function showList(type, listId) {
+  fetch(`${API}?type=${type}`)
+    .then(res => res.json())
+    .then(data => {
+      currentData = data;   // guardar los datos
+      currentType = type;   // guardar el tipo actual
+      renderList(data, listId);
+    });
+}
+
+function renderList(data, listId) {
+  const ul = document.getElementById(listId);
+  ul.innerHTML = '';
+
+  data.forEach(item => {
+    const li = document.createElement('li');
+
+    if(currentType === 'movie')
+      li.textContent = `${item.name} - ${item.director} (${item.year})`;
+    else
+      li.textContent = `${item.name} (${item.year}) - ${item.seasons} seasons`;
+
+    // Crear botón eliminar
+    const deleteBtn = document.createElement('button');
+    deleteBtn.textContent = 'Eliminar';
+    deleteBtn.classList.add('btnErase');
+    deleteBtn.style.marginLeft = '10px';
+    deleteBtn.addEventListener('click', () => {
+      fetch(`${API}/${currentType}/${encodeURIComponent(item.name)}`, {
+        method: 'DELETE'
+      })
+      .then(res => res.json())
+      .then(() => showList(currentType, listId)) // refresca la lista
+      .catch(err => console.error(err));
+    });
+
+    li.appendChild(deleteBtn);
+    ul.appendChild(li);
+  });
+
+  // Botón Cerrar Lista
+  const closeLi = document.createElement('li');
+  closeLi.className = 'close-li';
+  const closeBtn = document.createElement('button');
+  closeBtn.textContent = 'Cerrar Lista';
+  closeBtn.className = 'close-list';
+  closeBtn.addEventListener('click', () => ul.innerHTML = '');
+  closeLi.appendChild(closeBtn);
+  ul.appendChild(closeLi);
+}
+//listener para ordenar currentData
+document.getElementById('sortOptions').addEventListener('change', (e) => {
+  const criteria = e.target.value; // name, year, director, seasons
+  const sorted = [...currentData].sort((a, b) => {
+    if(criteria === 'year' || criteria === 'seasons'){
+      return Number(a[criteria]) - Number(b[criteria]);
+    }
+    return a[criteria].localeCompare(b[criteria]);
+  });
+
+  const listId = currentType === 'movie' ? 'moviesList' : 'seriesList';
+  renderList(sorted, listId);
+});
+
+// Botones mostrar listas
+document.getElementById('btnMovies').addEventListener('click', () => showList('movie','moviesList'));
+document.getElementById('btnSeries').addEventListener('click', () => showList('series','seriesList'));
+
+// Agregar nueva película
+document.getElementById('addMovie').addEventListener('click', () => {
+ 
+   const name = document.querySelector('.movieName').value.trim();
+   const director = document.querySelector('.movieDirector').value.trim();
+   const year = document.querySelector('.movieYear').value.trim();
+  
+    if (!name || !director || !year) {
+    alert('Completa todos los campos');
+    return;
+  }
+
+   const data = { name, director, year };
+
+  fetch(`${API}?type=movie`, { method: 'POST', 
+   headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)})
+    .then(res => res.json())
+    .then(() => showList('movie','moviesList'));
+
+     // limpiar inputs
+    document.querySelector('.movieName').value = '';
+    document.querySelector('.movieDirector').value = '';
+    document.querySelector('.movieYear').value = '';
+});
+
+
+// Agregar nueva serie
+document.getElementById('addSeries').addEventListener('click', () => {
+  const name = document.querySelector('.seriesName').value.trim();
+  const year = document.querySelector('.seriesYear').value.trim();
+  const seasons = document.querySelector('.seriesSeasons').value.trim();
+
+  if (!name || !year || !seasons) {
+    alert('Completa todos los campos');
+    return;
+  }
+
+  const data = { name, year, seasons };
+
+  fetch(`${API}?type=series`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(data)
+  })
+  .then(res => res.json())
+  .then(() => {
+    showList('series','seriesList');
+
+    // limpiar inputs
+    document.querySelector('.seriesName').value = '';
+    document.querySelector('.seriesYear').value = '';
+    document.querySelector('.seriesSeasons').value = '';
+  });
+});
+
+</script>
+
+
+</body>
+</html>
